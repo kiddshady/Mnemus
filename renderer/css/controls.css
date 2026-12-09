@@ -129,7 +129,7 @@
   color: var(--op-text-3);
   letter-spacing: .01em;
 }
-.op-field__hint { font-size: var(--op-fs-11); color: var(--op-text-4); }
+.op-field__hint { font-size: var(--op-fs-11); color: var(--op-text-4); transition: color var(--op-t-2) var(--op-ease-soft); }
 .op-field__hint--error { color: var(--op-danger); }
 
 .op-input,
@@ -212,7 +212,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   background: transparent;
   color: var(--op-text-4);
   cursor: pointer;
-  transition: var(--tr-color);
+  transition: var(--tr-color), opacity var(--op-t-1) var(--op-ease-soft);
 }
 
 .op-stepper__btn:hover:not(:disabled) { color: var(--op-text); background: var(--op-s3); }
@@ -359,7 +359,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   font-weight: var(--op-w-medium);
   white-space: nowrap;
   cursor: default;
-  transition: color var(--op-t-2) var(--op-ease-soft);
+  transition: color var(--op-t-2) var(--op-ease-soft), box-shadow var(--op-t-1) var(--op-ease-soft);
 }
 .op-segmented__opt:hover { color: var(--op-text-2); }
 .op-segmented__opt.is-active { color: var(--op-text); }
@@ -376,6 +376,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   height: 16px;
   background: transparent;
   cursor: default;
+  transition: box-shadow var(--op-t-1) var(--op-ease-soft);
 }
 .op-slider::-webkit-slider-runnable-track {
   height: 3px;
