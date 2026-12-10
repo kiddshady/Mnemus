@@ -253,7 +253,8 @@
      El blur NO se anima nunca: es la propiedad más cara del sistema. */
   --tr-color:   color var(--op-t-1) var(--op-ease-soft),
                 background-color var(--op-t-1) var(--op-ease-soft),
-                box-shadow var(--op-t-1) var(--op-ease-soft);
+                box-shadow var(--op-t-1) var(--op-ease-soft),
+                outline-color var(--op-t-1) var(--op-ease-soft);
   --tr-move:    transform var(--op-t-2) var(--op-ease);
   --tr-fade:    opacity var(--op-t-2) var(--op-ease-soft);
   --tr-surface: background-color var(--op-t-2) var(--op-ease-soft),

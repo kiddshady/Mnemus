@@ -362,7 +362,7 @@
   font-size: var(--op-fs-12);
   font-weight: var(--op-w-medium);
   cursor: default;
-  transition: color var(--op-t-2) var(--op-ease-soft), box-shadow var(--op-t-1) var(--op-ease-soft);
+  transition: color var(--op-t-2) var(--op-ease-soft), box-shadow var(--op-t-1) var(--op-ease-soft), outline-color var(--op-t-1) var(--op-ease-soft);
 }
 .op-tab:hover { color: var(--op-text-2); }
 .op-tab.is-active { color: var(--op-text); }
