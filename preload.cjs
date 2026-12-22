@@ -21,6 +21,7 @@ const call = async (channel, ...args) => {
 
 contextBridge.exposeInMainWorld('opal', {
   info: () => call('app:info'),
+  asides: () => call('store:asides'),
 
   win: {
     minimize: () => ipcRenderer.send('win:minimize'),

@@ -51,6 +51,8 @@ function register() {
     electron: process.versions.electron,
   }));
 
+  // Los archivos de datos que se apartaron por ilegibles: la app lo avisa.
+  handle('store:asides', () => store.asides().map((a) => ({ file: require('path').basename(a.file), dead: a.dead })));
   handle('settings:get', () => store.loadSettings());
   handle('settings:save', (patch) => store.saveSettings(patch));
 

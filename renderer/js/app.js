@@ -1433,7 +1433,7 @@ async function eliminarExamen(id) {
     danger: true,
   });
   if (!ok) return;
-  await attempt(() => removeExamen(id));
+  if (!(await attempt(() => removeExamen(id).then(() => true), { errorTitle: 'No se pudo eliminar el examen' }))) { Router.refresh(); return; }
   Toast.show({ title: 'Examen eliminado', text: 'El historial es tuyo: cuenta lo que vos digas.', icon: 'trash' });
   Router.refresh();
 }
@@ -1904,7 +1904,7 @@ async function eliminarMazo(id) {
     danger: true,
   });
   if (!ok) return;
-  await attempt(() => removeMazo(id));
+  if (!(await attempt(() => removeMazo(id).then(() => true), { errorTitle: 'No se pudo eliminar el mazo' }))) { Router.refresh(); return; }
   Toast.show({ title: 'Mazo eliminado', text: m?.name || id, icon: 'trash' });
   Router.current.name === 'mazo' && Router.current.param === id ? Router.go('mazos') : Router.refresh();
 }
@@ -1972,7 +1972,7 @@ async function eliminarCarpeta(id) {
     danger: true,
   });
   if (!ok) return;
-  await attempt(() => removeCarpeta(id));
+  if (!(await attempt(() => removeCarpeta(id).then(() => true), { errorTitle: 'No se pudo eliminar la carpeta' }))) { Router.refresh(); return; }
   Toast.show({ title: 'Carpeta eliminada', text: n ? `Sus ${plural(n, 'mazo')} siguen en la lista, sueltos.` : c?.name || id, icon: 'trash' });
   Router.refresh();
 }
@@ -2264,7 +2264,7 @@ async function eliminarFicha(id) {
     danger: true,
   });
   if (!ok) return;
-  await attempt(() => removeFicha(id));
+  if (!(await attempt(() => removeFicha(id).then(() => true), { errorTitle: 'No se pudo eliminar la ficha' }))) { Router.refresh(); return; }
   Toast.show({ title: 'Ficha eliminada', icon: 'trash' });
   Router.refresh();
 }
@@ -2831,6 +2831,34 @@ async function wireUpdates() {
 
 /* ══ Arranque ════════════════════════════════════════════════════════════════ */
 
+/* Un archivo de datos ilegible se aparta (store.cjs) y la app arranca sin él.
+   Sin este aviso, para la persona sus datos simplemente desaparecieron. */
+async function tellAsides() {
+  const list = await api.asides().catch(() => []);
+  if (!list.length) return;
+  const files = [...new Set(list.map((a) => a.file))];
+  Toast.show({
+    tone: 'error',
+    duration: 0,
+    title: files.length === 1 ? `${files[0]} estaba dañado` : `${files.join(', ')} estaban dañados`,
+    text: `${files.length === 1 ? 'Quedó' : 'Quedaron'} aparte en la carpeta de datos, con «.corrupto-» en el nombre, y la app arrancó sin ${files.length === 1 ? 'él' : 'ellos'}.`,
+  });
+}
+
+/* El splash se va recién cuando ya hay algo pintado debajo: el doble rAF
+   garantiza que el navegador aplicó los estilos de la vista antes del fade.
+   También cuando el arranque FALLA: es opaco y tapaba el error, así que la app
+   parecía colgada en su marca. */
+function retirarSplash() {
+  raf2(() => {
+    const splash = document.getElementById('boot-splash');
+    if (!splash) return;
+    splash.style.opacity = '0';
+    splash.addEventListener('transitionend', () => splash.remove(), { once: true });
+    setTimeout(() => splash.remove(), 600);
+  });
+}
+
 async function boot() {
   Icons.mount(document);
   Tooltip.init();
@@ -2845,6 +2873,7 @@ async function boot() {
   } catch (err) {
     paint(empty({ icon: 'alert', title: 'No se pudo iniciar', text: err.message }));
     console.error(err);
+    retirarSplash();
     return;
   }
 
@@ -2852,18 +2881,13 @@ async function boot() {
   Router.onChange(updateChrome);
   Router.go('inicio');
   wireUpdates();
+  tellAsides();
   if (api.movil) {
     api.movil.onSync(recibirSincro);
     S.ultimaSincro = (await api.doc.read('sincro', null).catch(() => null))?.ultima || null;
   }
 
-  raf2(() => {
-    const splash = document.getElementById('boot-splash');
-    if (!splash) return;
-    splash.style.opacity = '0';
-    splash.addEventListener('transitionend', () => splash.remove(), { once: true });
-    setTimeout(() => splash.remove(), 600);
-  });
+  retirarSplash();
 }
 
 boot();

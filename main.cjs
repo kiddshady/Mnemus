@@ -31,10 +31,11 @@
                anteriores es blanco hardcodeado y no hay forma de taparlo.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-const { app, BrowserWindow, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, screen, shell } = require('electron');
 const path = require('path');
 const ipc = require('./src/ipc.cjs');
 const store = require('./src/store.cjs');
+const { keepAlive } = require('./src/recover.cjs');
 const update = require('./src/update.cjs');
 const puente = require('./src/puente.cjs');
 
@@ -101,19 +102,32 @@ async function loadWindowState() {
 }
 
 let saveTimer = null;
+let porGuardar = false;
+function fotoDeVentana() {
+  // Guardar el bounds NORMAL: si guardás el maximizado, al desmaximizar la
+  // próxima vez la ventana queda del tamaño de la pantalla y sin poder volver.
+  const b = win.getNormalBounds();
+  return { x: b.x, y: b.y, width: b.width, height: b.height, maximized: win.isMaximized() };
+}
 function saveWindowState() {
   if (!win || win.isDestroyed()) return;
   clearTimeout(saveTimer);
+  porGuardar = true;
   // Debounce: arrastrar una ventana emite decenas de eventos por segundo.
   saveTimer = setTimeout(() => {
     if (!win || win.isDestroyed()) return;
-    const maximized = win.isMaximized();
-    // Guardar el bounds NORMAL: si guardás el maximizado, al desmaximizar la
-    // próxima vez la ventana queda del tamaño de la pantalla y sin poder volver.
-    const b = win.getNormalBounds();
-    winState.write({ x: b.x, y: b.y, width: b.width, height: b.height, maximized })
+    porGuardar = false;
+    winState.write(fotoDeVentana())
       .catch((err) => console.error('[window] no se pudo guardar el estado:', err.message));
   }, 400);
+}
+/* Al cerrar y al apagar Windows no hay 400 ms que esperar: lo pendiente se
+   escribe ya, sin soltar el hilo (trampa 4 de store.cjs). */
+function flushWindowState() {
+  if (!porGuardar || !win || win.isDestroyed()) return;
+  clearTimeout(saveTimer);
+  porGuardar = false;
+  try { winState.writeSync(fotoDeVentana()); } catch (err) { console.error('[window] no se pudo guardar el estado:', err.message); }
 }
 
 function createWindow(state) {
@@ -167,6 +181,10 @@ function createWindow(state) {
   win.on('unmaximize', () => { pushMaximized(); saveWindowState(); });
   win.on('resize', saveWindowState);
   win.on('move', saveWindowState);
+  win.on('close', flushWindowState);
+  win.on('query-session-end', flushWindowState);
+  win.on('session-end', flushWindowState);
+  keepAlive(win);
 
   // Nada de navegación fuera de la app; los links externos van al navegador.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -197,7 +215,24 @@ ipcMain.on('win:set-bg', (_e, hex) => {
   }
 });
 
+/* ── Una sola ventana ────────────────────────────────────────────────────────
+   Dos copias de la app sobre los mismos datos se pisan los guardados, cada una
+   con su foto. La segunda trae a la primera adelante y se va. Solo instalada:
+   en dev, el candado es el mismo que el de la instalada y no dejaría abrir. */
+const unica = !app.isPackaged || app.requestSingleInstanceLock();
+if (!unica) app.quit();
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
+
 app.whenReady().then(async () => {
+  if (!unica) return;
+  // Sin el menú de fábrica: aunque no se ve, su Ctrl+R recarga la ventana y se
+  // lleva lo que esté a medio escribir. En dev queda, con las devtools.
+  if (app.isPackaged) Menu.setApplicationMenu(null);
   ipc.register();
   // La ventana se pasa como getter y no como valor: cuando esto corre todavía
   // no existe, y además se reemplaza si se cierra y se vuelve a abrir.
